@@ -11,9 +11,9 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-fun propOrEmpty(name: String): String {
+fun propOrDefault(name: String, fallback: String): String {
     val fromGradle = project.findProperty(name)?.toString()
-    val raw = (fromGradle ?: localProps.getProperty(name) ?: "").trim()
+    val raw = (fromGradle ?: localProps.getProperty(name) ?: "").trim().ifBlank { fallback }
     return raw.replace("\"", "\\\"")
 }
 
@@ -30,8 +30,8 @@ android {
 
         resValue("string", "app_name", "Расписание 6А")
         buildConfigField("boolean", "IS_DEVELOPER", "false")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${propOrEmpty("FIREBASE_PROJECT_ID")}\"")
-        buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${propOrEmpty("FIREBASE_WEB_API_KEY")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${propOrDefault("FIREBASE_PROJECT_ID", "a-work-work")}\"")
+        buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${propOrDefault("FIREBASE_WEB_API_KEY", "AIzaSyDfKwMvqkAhFf1ChbII03doxgomjay_Kgo")}\"")
     }
 
     buildTypes {
