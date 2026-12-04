@@ -3,6 +3,21 @@ package com.schedule6a.widget.model
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class GraphicsQuality(
+    val id: String,
+    val title: String,
+    val shortDesc: String
+) {
+    LOW("low", "Простая", "Для слабых телефонов, без эффектов"),
+    MEDIUM("medium", "Стекло", "Блики, полупрозрачность, Live Activities"),
+    LIQUID_GLASS("liquid", "Liquid Glass", "Эффект жидкого стекла HyperOS 3");
+
+    companion object {
+        fun fromId(id: String?): GraphicsQuality =
+            entries.firstOrNull { it.id == id } ?: MEDIUM
+    }
+}
+
 data class BellSlot(
     val lessonNumber: Int,
     val start: String, // "HH:mm"
@@ -93,7 +108,7 @@ data class ScheduleData(
             BellSlot(1, "08:30", "09:15"),
             BellSlot(2, "09:30", "10:15"),
             BellSlot(3, "10:30", "11:15"),
-            BellSlot(4, "11:30", "12:15"),
+            BellSlot(4, "11:35", "12:20"),
             BellSlot(5, "12:35", "13:20"),
             BellSlot(6, "13:40", "14:25"),
             BellSlot(7, "14:35", "15:20")

@@ -12,7 +12,9 @@ import com.schedule6a.widget.MainActivity
 import com.schedule6a.widget.R
 import com.schedule6a.widget.data.ScheduleStore
 import com.schedule6a.widget.logic.ScheduleStateEvaluator
+import com.schedule6a.widget.model.GraphicsQuality
 import com.schedule6a.widget.sync.ScheduleSyncWorker
+import com.schedule6a.widget.ui.LiquidGlassRenderer
 
 class LessonWidgetProvider : AppWidgetProvider() {
 
@@ -75,8 +77,14 @@ class LessonWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetIds: IntArray
         ) {
-            val schedule = ScheduleStore(context).loadSchedule()
-            val state = ScheduleStateEvaluator.evaluate(schedule)
+            val store = ScheduleStore(context)
+            val schedule = store.loadSchedule()
+            val quality = store.getGraphicsQuality()
+            val devOverrides = store.getDevTestOverrides()
+            val state = ScheduleStateEvaluator.evaluate(
+                schedule = schedule,
+                devOverrides = devOverrides
+            )
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -88,11 +96,49 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val bgBitmap = if (quality != GraphicsQuality.LOW) {
+                LiquidGlassRenderer.renderGlassCardBitmap(
+                    quality = quality,
+                    isBreak = state.isBreakMode,
+                    isFinished = state.isFinishedMode
+                )
+            } else {
+                null
+            }
+
+            val phaseTick = (System.currentTimeMillis() / 60_000L).toInt()
+            val liquidProgressBitmap = if (quality != GraphicsQuality.LOW) {
+                LiquidGlassRenderer.renderLiquidProgressBitmap(
+                    quality = quality,
+                    progressPercent = state.progressPercent,
+                    isBreak = state.isBreakMode,
+                    isFinished = state.isFinishedMode,
+                    animatedLine = state.animatedLineEnabled,
+                    phaseTick = phaseTick
+                )
+            } else {
+                null
+            }
+
             for (appWidgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_schedule)
                 views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-                views.setTextViewText(R.id.tv_weekday, state.weekdayName)
+                if (bgBitmap != null) {
+                    views.setImageViewBitmap(R.id.iv_widget_bg, bgBitmap)
+                } else {
+                    views.setImageViewResource(R.id.iv_widget_bg, R.drawable.bg_widget_low)
+                }
+
+                views.setTextViewText(R.id.tv_date_main, state.headerPrimary)
+                if (state.headerAccentTag.isNotBlank()) {
+                    views.setViewVisibility(R.id.tv_date_tag, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_date_tag, state.headerAccentTag)
+                    views.setTextColor(R.id.tv_date_tag, state.headerAccentColorArgb)
+                } else {
+                    views.setViewVisibility(R.id.tv_date_tag, View.GONE)
+                }
+
                 views.setTextViewText(R.id.tv_class_badge, state.className)
                 views.setViewVisibility(
                     R.id.tv_sub_badge,
@@ -107,17 +153,48 @@ class LessonWidgetProvider : AppWidgetProvider() {
                 }
                 views.setTextColor(R.id.tv_status_label, statusColor)
 
+                if (state.countdownPill.isNotBlank()) {
+                    views.setViewVisibility(R.id.tv_countdown_pill, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_countdown_pill, state.countdownPill)
+                } else {
+                    views.setViewVisibility(R.id.tv_countdown_pill, View.GONE)
+                }
+
                 views.setTextViewText(R.id.tv_main_title, state.mainTitle)
+                if (state.mainRoom.isNotBlank()) {
+                    views.setViewVisibility(R.id.tv_main_room_pill, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_main_room_pill, "каб. ${state.mainRoom}")
+                } else {
+                    views.setViewVisibility(R.id.tv_main_room_pill, View.GONE)
+                }
                 views.setTextViewText(R.id.tv_subtitle, state.subtitle)
 
-                if (state.isBreakMode) {
-                    views.setViewVisibility(R.id.pb_lesson, View.GONE)
-                    views.setViewVisibility(R.id.pb_break, View.VISIBLE)
-                    views.setProgressBar(R.id.pb_break, 100, state.progressPercent, false)
+                if (state.startFormatted.isNotBlank() && state.endFormatted.isNotBlank()) {
+                    views.setViewVisibility(R.id.tv_time_start, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_time_end, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_time_start, state.startFormatted)
+                    views.setTextViewText(R.id.tv_time_end, state.endFormatted)
                 } else {
+                    views.setViewVisibility(R.id.tv_time_start, View.GONE)
+                    views.setViewVisibility(R.id.tv_time_end, View.GONE)
+                }
+
+                if (liquidProgressBitmap != null) {
+                    views.setViewVisibility(R.id.pb_lesson, View.GONE)
                     views.setViewVisibility(R.id.pb_break, View.GONE)
-                    views.setViewVisibility(R.id.pb_lesson, View.VISIBLE)
-                    views.setProgressBar(R.id.pb_lesson, 100, state.progressPercent, false)
+                    views.setViewVisibility(R.id.iv_progress_liquid, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.iv_progress_liquid, liquidProgressBitmap)
+                } else {
+                    views.setViewVisibility(R.id.iv_progress_liquid, View.GONE)
+                    if (state.isBreakMode) {
+                        views.setViewVisibility(R.id.pb_lesson, View.GONE)
+                        views.setViewVisibility(R.id.pb_break, View.VISIBLE)
+                        views.setProgressBar(R.id.pb_break, 100, state.progressPercent, false)
+                    } else {
+                        views.setViewVisibility(R.id.pb_break, View.GONE)
+                        views.setViewVisibility(R.id.pb_lesson, View.VISIBLE)
+                        views.setProgressBar(R.id.pb_lesson, 100, state.progressPercent, false)
+                    }
                 }
 
                 views.setTextViewText(R.id.tv_upcoming_header, state.upcomingHeader)

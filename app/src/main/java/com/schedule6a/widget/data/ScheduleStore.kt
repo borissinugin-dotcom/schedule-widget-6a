@@ -2,6 +2,9 @@ package com.schedule6a.widget.data
 
 import android.content.Context
 import com.schedule6a.widget.BuildConfig
+import com.schedule6a.widget.logic.DevTestOverrides
+import com.schedule6a.widget.model.BellSlot
+import com.schedule6a.widget.model.GraphicsQuality
 import com.schedule6a.widget.model.ScheduleData
 import org.json.JSONObject
 import java.time.LocalDate
@@ -12,11 +15,28 @@ class ScheduleStore(context: Context) {
 
     fun loadSchedule(): ScheduleData {
         val raw = prefs.getString(KEY_SCHEDULE_JSON, null) ?: return ScheduleData.defaultSchedule()
-        return try {
+        val parsed = try {
             ScheduleData.fromJson(JSONObject(raw))
         } catch (_: Exception) {
             ScheduleData.defaultSchedule()
         }
+        // One-time migration for updated 4th lesson bell time (11:30-12:15 -> 11:35-12:20)
+        if (!prefs.getBoolean(KEY_BELL_V2_MIGRATED, false)) {
+            val updatedSlots = parsed.bellSlots.map { slot ->
+                if (slot.lessonNumber == 4 && slot.start == "11:30" && slot.end == "12:15") {
+                    BellSlot(4, "11:35", "12:20")
+                } else {
+                    slot
+                }
+            }
+            val migrated = parsed.copy(bellSlots = updatedSlots)
+            prefs.edit().putBoolean(KEY_BELL_V2_MIGRATED, true).apply()
+            if (updatedSlots != parsed.bellSlots) {
+                saveSchedule(migrated)
+                return migrated
+            }
+        }
+        return parsed
     }
 
     fun saveSchedule(data: ScheduleData) {
@@ -92,6 +112,31 @@ class ScheduleStore(context: Context) {
             .apply()
     }
 
+    fun getGraphicsQuality(): GraphicsQuality =
+        GraphicsQuality.fromId(prefs.getString(KEY_GRAPHICS_QUALITY, GraphicsQuality.MEDIUM.id))
+
+    fun saveGraphicsQuality(quality: GraphicsQuality) {
+        prefs.edit().putString(KEY_GRAPHICS_QUALITY, quality.id).apply()
+    }
+
+    fun getDevTestOverrides(): DevTestOverrides = DevTestOverrides(
+        enabled = prefs.getBoolean(KEY_DEV_SIM_ENABLED, false),
+        forcedSubject = prefs.getString(KEY_DEV_SIM_SUBJECT, "Русский язык").orEmpty(),
+        forcedMode = prefs.getString(KEY_DEV_SIM_MODE, "lesson").orEmpty(),
+        enableSubjectHeaders = prefs.getBoolean(KEY_DEV_SUBJECT_HEADERS, true),
+        enableAnimatedLine = prefs.getBoolean(KEY_DEV_ANIMATED_LINE, true)
+    )
+
+    fun saveDevTestOverrides(overrides: DevTestOverrides) {
+        prefs.edit()
+            .putBoolean(KEY_DEV_SIM_ENABLED, overrides.enabled)
+            .putString(KEY_DEV_SIM_SUBJECT, overrides.forcedSubject)
+            .putString(KEY_DEV_SIM_MODE, overrides.forcedMode)
+            .putBoolean(KEY_DEV_SUBJECT_HEADERS, overrides.enableSubjectHeaders)
+            .putBoolean(KEY_DEV_ANIMATED_LINE, overrides.enableAnimatedLine)
+            .apply()
+    }
+
     fun getLastSyncStatus(): String = prefs.getString(KEY_LAST_SYNC_STATUS, "Ещё не синхронизировано").orEmpty()
     fun getLastSyncTimeMillis(): Long = prefs.getLong(KEY_LAST_SYNC_TIME, 0L)
 
@@ -105,6 +150,13 @@ class ScheduleStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "schedule_6a_prefs"
         private const val KEY_SCHEDULE_JSON = "schedule_json"
+        private const val KEY_BELL_V2_MIGRATED = "bell_v2_migrated"
+        private const val KEY_GRAPHICS_QUALITY = "graphics_quality"
+        private const val KEY_DEV_SIM_ENABLED = "dev_sim_enabled"
+        private const val KEY_DEV_SIM_SUBJECT = "dev_sim_subject"
+        private const val KEY_DEV_SIM_MODE = "dev_sim_mode"
+        private const val KEY_DEV_SUBJECT_HEADERS = "dev_subject_headers"
+        private const val KEY_DEV_ANIMATED_LINE = "dev_animated_line"
         private const val KEY_FIREBASE_PROJECT_ID = "firebase_project_id"
         private const val KEY_FIREBASE_WEB_API_KEY = "firebase_web_api_key"
         private const val KEY_GEMINI_API_KEY = "gemini_api_key"

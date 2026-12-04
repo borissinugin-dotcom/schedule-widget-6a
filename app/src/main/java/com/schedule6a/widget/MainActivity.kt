@@ -40,9 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule6a.widget.data.ScheduleStore
 import com.schedule6a.widget.logic.ScheduleStateEvaluator
+import com.schedule6a.widget.sync.AppReleaseInfo
+import com.schedule6a.widget.sync.AppUpdateChecker
 import com.schedule6a.widget.sync.FirestoreSyncClient
 import com.schedule6a.widget.sync.ScheduleSyncWorker
+import com.schedule6a.widget.ui.GraphicsQualitySelectorCard
 import com.schedule6a.widget.ui.IosWidgetPreviewCard
+import com.schedule6a.widget.ui.UpdateBannerCard
 import com.schedule6a.widget.ui.requestPinHomeWidget
 import com.schedule6a.widget.widget.LessonWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -81,11 +85,19 @@ private fun PublicScreen() {
     val syncClient = remember { FirestoreSyncClient(store) }
 
     var schedule by remember { mutableStateOf(store.loadSchedule()) }
+    var graphicsQuality by remember { mutableStateOf(store.getGraphicsQuality()) }
     var nowTime by remember { mutableStateOf(LocalTime.now()) }
     var statusText by remember { mutableStateOf(store.getLastSyncStatus()) }
     var isSyncing by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
+    var isUpdatingApk by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        launch {
+            availableUpdate = withContext(Dispatchers.IO) {
+                AppUpdateChecker.checkLatestRelease().getOrNull()
+            }
+        }
         if (syncClient.isConfigured()) {
             isSyncing = true
             val res = withContext(Dispatchers.IO) { syncClient.fetchLatestSchedule() }
@@ -119,10 +131,38 @@ private fun PublicScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Расписание 6А", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text("Расписание 6А", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("v${BuildConfig.VERSION_NAME}", color = Color(0xFF8E8E93), fontSize = 12.sp)
+        }
         Text(statusText, color = Color(0xFF8E8E93), fontSize = 12.sp)
 
-        IosWidgetPreviewCard(state = previewState, nowTime = nowTime)
+        availableUpdate?.let { release ->
+            UpdateBannerCard(
+                release = release,
+                isDownloading = isUpdatingApk,
+                onInstallClick = {
+                    isUpdatingApk = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) {
+                            AppUpdateChecker.downloadAndPromptInstall(context, release)
+                        }
+                        isUpdatingApk = false
+                        res.onFailure { statusText = "Ошибка обновления: ${it.message}" }
+                    }
+                }
+            )
+        }
+
+        IosWidgetPreviewCard(
+            state = previewState,
+            nowTime = nowTime,
+            quality = graphicsQuality
+        )
 
         Button(
             onClick = { statusText = requestPinHomeWidget(context) },
@@ -158,6 +198,16 @@ private fun PublicScreen() {
         ) {
             Text(if (isSyncing) "Обновление..." else "Обновить расписание")
         }
+
+        GraphicsQualitySelectorCard(
+            selected = graphicsQuality,
+            onSelect = { mode ->
+                graphicsQuality = mode
+                store.saveGraphicsQuality(mode)
+                LessonWidgetProvider.updateAllWidgets(context)
+                statusText = "Графика виджета: ${mode.title}"
+            }
+        )
 
         Column(
             modifier = Modifier

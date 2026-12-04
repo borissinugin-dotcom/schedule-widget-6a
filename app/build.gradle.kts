@@ -25,13 +25,14 @@ android {
         applicationId = "com.schedule6a.widget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         resValue("string", "app_name", "Расписание 6А")
         buildConfigField("boolean", "IS_DEVELOPER", "false")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${propOrDefault("FIREBASE_PROJECT_ID", "a-work-work")}\"")
         buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${propOrDefault("FIREBASE_WEB_API_KEY", "AIzaSyDfKwMvqkAhFf1ChbII03doxgomjay_Kgo")}\"")
+        buildConfigField("String", "GITHUB_REPO", "\"borissinugin-dotcom/schedule-widget-6a\"")
     }
 
     buildTypes {
