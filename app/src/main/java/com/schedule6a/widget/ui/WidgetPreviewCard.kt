@@ -28,10 +28,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule6a.widget.logic.WidgetUiState
 import com.schedule6a.widget.model.GraphicsQuality
+import com.schedule6a.widget.model.WidgetAccentTheme
+import com.schedule6a.widget.model.WidgetScale
+import com.schedule6a.widget.model.WidgetStyleConfig
 import com.schedule6a.widget.sync.AppReleaseInfo
 import com.schedule6a.widget.widget.LessonWidgetProvider
 import java.time.LocalTime
@@ -92,18 +96,26 @@ private const val HYPEROS_LIQUID_GLASS_AGSL = """
 fun IosWidgetPreviewCard(
     state: WidgetUiState,
     nowTime: LocalTime,
-    quality: GraphicsQuality,
+    style: WidgetStyleConfig,
     modifier: Modifier = Modifier
 ) {
+    val quality = style.graphicsQuality
+    val sf = style.widgetScale.factor
+    val corner = style.cornerRadiusDp.dp
+    val alpha = (style.glassAlphaPercent.coerceIn(35, 96) / 100f)
+
+    val themePrimary = Color(style.accentTheme.primaryArgb)
+    val themeLight = Color(style.accentTheme.lightArgb)
+
     val accent = when {
         state.isBreakMode -> Color(0xFFFF9F0A)
         state.isFinishedMode -> Color(0xFF8E8E93)
-        else -> Color(0xFF0A84FF)
+        else -> themePrimary
     }
     val accentLight = when {
         state.isBreakMode -> Color(0xFFFFD60A)
         state.isFinishedMode -> Color(0xFFAEAEB2)
-        else -> Color(0xFF5AC8FA)
+        else -> themeLight
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "liquidAnim")
@@ -136,28 +148,36 @@ fun IosWidgetPreviewCard(
 
     val containerBgModifier = when (quality) {
         GraphicsQuality.LOW -> Modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF151519))
-            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(corner))
+            .background(Color(0xFF151519).copy(alpha = alpha))
+            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(corner))
 
         GraphicsQuality.MEDIUM -> Modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(corner))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xDD23252F), Color(0xD4171820), Color(0xDD111218))
+                    listOf(
+                        Color(0xFF23252F).copy(alpha = alpha),
+                        Color(0xFF171820).copy(alpha = alpha),
+                        Color(0xFF111218).copy(alpha = alpha)
+                    )
                 )
             )
             .border(
                 1.dp,
-                Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x18FFFFFF), Color(0x385AC8FA))),
-                RoundedCornerShape(24.dp)
+                Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x18FFFFFF), themeLight.copy(alpha = 0.25f))),
+                RoundedCornerShape(corner)
             )
 
         GraphicsQuality.LIQUID_GLASS -> Modifier
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(corner))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xB8212636), Color(0xB0171A26), Color(0xC211131D))
+                    listOf(
+                        Color(0xFF212636).copy(alpha = (alpha * 0.86f).coerceIn(0.32f, 0.92f)),
+                        Color(0xFF171A26).copy(alpha = (alpha * 0.84f).coerceIn(0.32f, 0.92f)),
+                        Color(0xFF11131D).copy(alpha = (alpha * 0.90f).coerceIn(0.35f, 0.95f))
+                    )
                 )
             )
             .border(
@@ -165,12 +185,12 @@ fun IosWidgetPreviewCard(
                 Brush.linearGradient(
                     listOf(
                         Color(0xB8FFFFFF),
-                        Color(0x705AC8FA),
+                        themeLight.copy(alpha = 0.45f),
                         Color(0x26FFFFFF),
                         Color(0x80FFFFFF)
                     )
                 ),
-                RoundedCornerShape(26.dp)
+                RoundedCornerShape(corner)
             )
     }
 
@@ -190,15 +210,14 @@ fun IosWidgetPreviewCard(
         Modifier
     }
 
-    // Ambient backdrop so HyperOS 3 Liquid Glass refraction is visibly appreciable in preview
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(corner + 4.dp))
             .background(
                 if (quality == GraphicsQuality.LIQUID_GLASS) {
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.28f), Color(0xFF0E111B)),
+                        colors = listOf(accent.copy(alpha = 0.30f), Color(0xFF0E111B)),
                         radius = 750f
                     )
                 } else {
@@ -212,7 +231,7 @@ fun IosWidgetPreviewCard(
                 .fillMaxWidth()
                 .then(shaderModifier)
                 .then(containerBgModifier)
-                .padding(14.dp)
+                .padding(style.widgetScale.padDp.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,7 +244,7 @@ fun IosWidgetPreviewCard(
                     Text(
                         text = state.headerPrimary,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = (13.5f * sf).sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -235,24 +254,26 @@ fun IosWidgetPreviewCard(
                         Text(
                             text = state.headerAccentTag,
                             color = Color(state.headerAccentColorArgb),
-                            fontSize = 13.sp,
+                            fontSize = (12.5f * sf).sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Color(0x2E0A84FF))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = state.className,
-                            color = Color(0xFF5AC8FA),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    if (style.showClassBadge) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(themePrimary.copy(alpha = 0.20f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = state.className,
+                                color = themeLight,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     if (state.hasSubstitutionsToday) {
                         Spacer(Modifier.width(5.dp))
@@ -264,7 +285,7 @@ fun IosWidgetPreviewCard(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = "ЗАМ",
+                                text = "ЗАМЕНЫ",
                                 color = Color(0xFFFFD60A),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
@@ -272,12 +293,14 @@ fun IosWidgetPreviewCard(
                         }
                     }
                 }
-                Text(
-                    text = nowTime.format(DateTimeFormatter.ofPattern("HH:mm")),
-                    color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (style.showClock) {
+                    Text(
+                        text = nowTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+                        color = Color.White,
+                        fontSize = (20f * sf).sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -328,13 +351,13 @@ fun IosWidgetPreviewCard(
                     Text(
                         text = state.mainTitle,
                         color = Color.White,
-                        fontSize = 17.sp,
+                        fontSize = (16f * sf).sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    if (state.mainRoom.isNotBlank()) {
+                    if (style.showRooms && state.mainRoom.isNotBlank()) {
                         Spacer(Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
@@ -356,7 +379,7 @@ fun IosWidgetPreviewCard(
                 Text(
                     text = state.subtitle,
                     color = Color(0xFFAEAEB2),
-                    fontSize = 11.sp,
+                    fontSize = (11f * sf).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -367,7 +390,7 @@ fun IosWidgetPreviewCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (state.startFormatted.isNotBlank()) {
+                    if (style.showTimeBounds && state.startFormatted.isNotBlank()) {
                         Text(
                             text = state.startFormatted,
                             color = Color(0xFF8E8E93),
@@ -382,14 +405,14 @@ fun IosWidgetPreviewCard(
                         accent = accent,
                         accentLight = accentLight,
                         quality = quality,
-                        animated = state.animatedLineEnabled && quality != GraphicsQuality.LOW,
+                        animated = style.animatedLine && state.animatedLineEnabled && quality != GraphicsQuality.LOW,
                         phase = wavePhase,
                         modifier = Modifier
                             .weight(1f)
                             .height(10.dp)
                     )
 
-                    if (state.endFormatted.isNotBlank()) {
+                    if (style.showTimeBounds && state.endFormatted.isNotBlank()) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = state.endFormatted,
@@ -401,71 +424,74 @@ fun IosWidgetPreviewCard(
                 }
             }
 
-            Spacer(Modifier.height(9.dp))
-            Text(
-                text = state.upcomingHeader,
-                color = Color(0xFF8E8E93),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp
-            )
-            Spacer(Modifier.height(5.dp))
-
-            if (state.upcomingLessons.isEmpty()) {
+            val shownUpcoming = state.upcomingLessons.take(style.upcomingCount.coerceIn(0, 3))
+            if (style.upcomingCount > 0) {
+                Spacer(Modifier.height(9.dp))
                 Text(
-                    text = "Уроков больше нет",
+                    text = state.upcomingHeader,
                     color = Color(0xFF8E8E93),
-                    fontSize = 12.sp
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
                 )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    state.upcomingLessons.take(3).forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (quality == GraphicsQuality.LOW) Color(0xFF1E1E24) else Color(0x1EFFFFFF))
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                Spacer(Modifier.height(5.dp))
+
+                if (shownUpcoming.isEmpty()) {
+                    Text(
+                        text = "Уроков больше нет",
+                        color = Color(0xFF8E8E93),
+                        fontSize = (12f * sf).sp
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        shownUpcoming.forEach { item ->
+                            Row(
                                 modifier = Modifier
-                                    .size(19.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(Color(0x2E0A84FF)),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (quality == GraphicsQuality.LOW) Color(0xFF1E1E24) else Color(0x1EFFFFFF))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(19.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(themePrimary.copy(alpha = 0.20f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = item.lessonNumber.toString(),
+                                        color = themeLight,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = item.lessonNumber.toString(),
-                                    color = Color(0xFF5AC8FA),
-                                    fontSize = 10.sp,
+                                    text = item.subject,
+                                    color = if (item.isSubstituted) Color(0xFFFFD60A) else Color(0xFFF2F2F7),
+                                    fontSize = (12f * sf).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (style.showRooms && item.room.isNotBlank()) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = item.room,
+                                        color = Color(0xFFAEAEB2),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = item.startFormatted,
+                                    color = Color(0xFF8E8E93),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = item.subject,
-                                color = if (item.isSubstituted) Color(0xFFFFD60A) else Color(0xFFF2F2F7),
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (item.room.isNotBlank()) {
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = item.room,
-                                    color = Color(0xFFAEAEB2),
-                                    fontSize = 11.sp
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = item.startFormatted,
-                                color = Color(0xFF8E8E93),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
@@ -520,7 +546,6 @@ private fun AnimatedLiquidProgressLine(
             clipPath(path) {
                 drawRect(brush = fillBrush, topLeft = Offset(0f, topY), size = Size(fillW, barH))
 
-                // Wavy liquid crest gliding along the progress fill
                 val wavePath = Path().apply {
                     moveTo(0f, topY)
                     val steps = 18
@@ -537,7 +562,6 @@ private fun AnimatedLiquidProgressLine(
                     color = Color.White.copy(alpha = if (quality == GraphicsQuality.LIQUID_GLASS) 0.42f else 0.25f)
                 )
             }
-            // Breathing droplet highlight at active progress tip
             val tipPulse = (0.72f + 0.22f * sin(phase * 2f)).coerceIn(0.45f, 1.0f)
             drawCircle(
                 color = Color.White.copy(alpha = 0.85f),
@@ -556,9 +580,9 @@ private fun AnimatedLiquidProgressLine(
 }
 
 @Composable
-fun GraphicsQualitySelectorCard(
-    selected: GraphicsQuality,
-    onSelect: (GraphicsQuality) -> Unit,
+fun WidgetStyleCustomizerCard(
+    style: WidgetStyleConfig,
+    onChange: (WidgetStyleConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -566,49 +590,170 @@ fun GraphicsQualitySelectorCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF16161B))
-            .padding(14.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Настройки графики виджета", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            selected.shortDesc,
-            color = Color(0xFF8E8E93),
-            fontSize = 12.sp
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Text("Настройка виджета под себя", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+
+        // 1. Graphics Tier
+        Text("Графика: ${style.graphicsQuality.shortDesc}", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GraphicsQuality.entries.forEach { mode ->
-                val isSelected = selected == mode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) Color(0xFF0A84FF) else Color(0xFF22222A))
-                        .clickable { onSelect(mode) }
-                        .padding(vertical = 9.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = mode.title,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
+                ChoicePill(
+                    label = mode.title,
+                    selected = style.graphicsQuality == mode,
+                    onClick = { onChange(style.graphicsQuality.let { style.copy(graphicsQuality = mode) }) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-        if (selected == GraphicsQuality.LIQUID_GLASS) {
-            Spacer(Modifier.height(6.dp))
+        if (style.graphicsQuality == GraphicsQuality.LIQUID_GLASS) {
             Text(
-                "Режим HyperOS 3: в приложении работает живой AGSL-шейдер преломления, на рабочем столе — многослойное стекло с френелевскими бликами.",
+                "Режим HyperOS 3: живой AGSL-шейдер преломления в приложении и многослойное френелевское стекло на рабочем столе.",
                 color = Color(0xFF5AC8FA),
                 fontSize = 11.sp
             )
         }
+
+        // 2. Number of upcoming lessons (0, 1, 2, 3)
+        Text("Следующих уроков внизу", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0 to "Скрыть", 1 to "1 урок", 2 to "2 урока", 3 to "3 урока").forEach { (count, title) ->
+                ChoicePill(
+                    label = title,
+                    selected = style.upcomingCount == count,
+                    onClick = { onChange(style.copy(upcomingCount = count)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 3. Size / Scale
+        Text("Размер виджета и текста", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            WidgetScale.entries.forEach { sc ->
+                ChoicePill(
+                    label = sc.title,
+                    selected = style.widgetScale == sc,
+                    onClick = { onChange(style.copy(widgetScale = sc)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 4. Glass Opacity & Corner Radius
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Плотность стекла", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(50 to "Лёгк", 78 to "Сред", 94 to "Плот").forEach { (pct, lbl) ->
+                        ChoicePill(
+                            label = lbl,
+                            selected = style.glassAlphaPercent == pct,
+                            onClick = { onChange(style.copy(glassAlphaPercent = pct)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Скругление", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(16 to "16", 24 to "24", 32 to "32").forEach { (dpVal, lbl) ->
+                        ChoicePill(
+                            label = lbl,
+                            selected = style.cornerRadiusDp == dpVal,
+                            onClick = { onChange(style.copy(cornerRadiusDp = dpVal)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5. Accent color palette
+        Text("Цвет акцента", color = Color(0xFFAEAEB2), fontSize = 11.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WidgetAccentTheme.entries.forEach { theme ->
+                val isSelected = style.accentTheme == theme
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) Color(0xFF282832) else Color(0xFF1E1E24))
+                        .clickable { onChange(style.copy(accentTheme = theme)) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(theme.primaryArgb))
+                            .border(if (isSelected) 2.dp else 0.dp, Color.White, CircleShape)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(theme.title, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+
+        // 6. Visual switches (never touching locked subject date rules)
+        StyleToggleRow("Часы справа вверху", style.showClock) {
+            onChange(style.copy(showClock = it))
+        }
+        StyleToggleRow("Показывать кабинеты", style.showRooms) {
+            onChange(style.copy(showRooms = it))
+        }
+        StyleToggleRow("Время начала/конца у полосы", style.showTimeBounds) {
+            onChange(style.copy(showTimeBounds = it))
+        }
+        StyleToggleRow("Бейдж класса 6А", style.showClassBadge) {
+            onChange(style.copy(showClassBadge = it))
+        }
+        StyleToggleRow("Живой эффект линии прогресса", style.animatedLine) {
+            onChange(style.copy(animatedLine = it))
+        }
+    }
+}
+
+@Composable
+private fun ChoicePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color(0xFF0A84FF) else Color(0xFF22222A))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun StyleToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = Color(0xFFF2F2F7), fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

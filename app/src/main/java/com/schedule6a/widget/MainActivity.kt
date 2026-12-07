@@ -44,9 +44,9 @@ import com.schedule6a.widget.sync.AppReleaseInfo
 import com.schedule6a.widget.sync.AppUpdateChecker
 import com.schedule6a.widget.sync.FirestoreSyncClient
 import com.schedule6a.widget.sync.ScheduleSyncWorker
-import com.schedule6a.widget.ui.GraphicsQualitySelectorCard
 import com.schedule6a.widget.ui.IosWidgetPreviewCard
 import com.schedule6a.widget.ui.UpdateBannerCard
+import com.schedule6a.widget.ui.WidgetStyleCustomizerCard
 import com.schedule6a.widget.ui.requestPinHomeWidget
 import com.schedule6a.widget.widget.LessonWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +85,7 @@ private fun PublicScreen() {
     val syncClient = remember { FirestoreSyncClient(store) }
 
     var schedule by remember { mutableStateOf(store.loadSchedule()) }
-    var graphicsQuality by remember { mutableStateOf(store.getGraphicsQuality()) }
+    var styleConfig by remember { mutableStateOf(store.getWidgetStyleConfig()) }
     var nowTime by remember { mutableStateOf(LocalTime.now()) }
     var statusText by remember { mutableStateOf(store.getLastSyncStatus()) }
     var isSyncing by remember { mutableStateOf(false) }
@@ -161,7 +161,7 @@ private fun PublicScreen() {
         IosWidgetPreviewCard(
             state = previewState,
             nowTime = nowTime,
-            quality = graphicsQuality
+            style = styleConfig
         )
 
         Button(
@@ -199,13 +199,13 @@ private fun PublicScreen() {
             Text(if (isSyncing) "Обновление..." else "Обновить расписание")
         }
 
-        GraphicsQualitySelectorCard(
-            selected = graphicsQuality,
-            onSelect = { mode ->
-                graphicsQuality = mode
-                store.saveGraphicsQuality(mode)
+        WidgetStyleCustomizerCard(
+            style = styleConfig,
+            onChange = { nextStyle ->
+                styleConfig = nextStyle
+                store.saveWidgetStyleConfig(nextStyle)
                 LessonWidgetProvider.updateAllWidgets(context)
-                statusText = "Графика виджета: ${mode.title}"
+                statusText = "Оформление виджета обновлено"
             }
         )
 

@@ -18,6 +18,54 @@ enum class GraphicsQuality(
     }
 }
 
+enum class WidgetScale(
+    val id: String,
+    val title: String,
+    val factor: Float,
+    val padDp: Int
+) {
+    COMPACT("compact", "Мелкий", 0.88f, 10),
+    NORMAL("normal", "Обычный", 1.0f, 13),
+    LARGE("large", "Крупный", 1.14f, 16);
+
+    companion object {
+        fun fromId(id: String?): WidgetScale =
+            entries.firstOrNull { it.id == id } ?: NORMAL
+    }
+}
+
+enum class WidgetAccentTheme(
+    val id: String,
+    val title: String,
+    val primaryArgb: Int,
+    val lightArgb: Int
+) {
+    IOS_BLUE("blue", "Синий", 0xFF0A84FF.toInt(), 0xFF5AC8FA.toInt()),
+    MINT("mint", "Мята", 0xFF30D158.toInt(), 0xFF64E887.toInt()),
+    VIOLET("violet", "Фиолет", 0xFFBF5AF2.toInt(), 0xFFDA8FFF.toInt()),
+    AMBER("amber", "Янтарь", 0xFFFF9F0A.toInt(), 0xFFFFD60A.toInt()),
+    PINK("pink", "Малина", 0xFFFF375F.toInt(), 0xFFFF6482.toInt());
+
+    companion object {
+        fun fromId(id: String?): WidgetAccentTheme =
+            entries.firstOrNull { it.id == id } ?: IOS_BLUE
+    }
+}
+
+data class WidgetStyleConfig(
+    val graphicsQuality: GraphicsQuality = GraphicsQuality.MEDIUM,
+    val upcomingCount: Int = 3,
+    val widgetScale: WidgetScale = WidgetScale.NORMAL,
+    val cornerRadiusDp: Int = 24,
+    val glassAlphaPercent: Int = 78,
+    val accentTheme: WidgetAccentTheme = WidgetAccentTheme.IOS_BLUE,
+    val showClock: Boolean = true,
+    val showRooms: Boolean = true,
+    val showTimeBounds: Boolean = true,
+    val showClassBadge: Boolean = true,
+    val animatedLine: Boolean = true
+)
+
 data class BellSlot(
     val lessonNumber: Int,
     val start: String, // "HH:mm"

@@ -10,49 +10,75 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import com.schedule6a.widget.model.GraphicsQuality
+import com.schedule6a.widget.model.WidgetStyleConfig
 import kotlin.math.PI
 import kotlin.math.sin
 
 object LiquidGlassRenderer {
 
     fun renderGlassCardBitmap(
-        quality: GraphicsQuality,
+        config: WidgetStyleConfig,
         widthPx: Int = 720,
         heightPx: Int = 460,
         isBreak: Boolean,
         isFinished: Boolean
     ): Bitmap {
-        val w = widthPx.coerceIn(320, 840)
-        val h = heightPx.coerceIn(200, 560)
+        val quality = config.graphicsQuality
+        val w = if (quality == GraphicsQuality.LOW) 420 else widthPx.coerceIn(320, 840)
+        val h = if (quality == GraphicsQuality.LOW) 270 else heightPx.coerceIn(200, 560)
+        val scaleFactor = w / 720f
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val radius = 52f
+        val radius = (config.cornerRadiusDp * 2.15f * scaleFactor).coerceIn(18f, h * 0.42f)
         val rect = RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f)
         val clipPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+
+        val alphaFrac = (config.glassAlphaPercent.coerceIn(35, 96) / 100f)
+        val baseAlphaTop = (alphaFrac * 245).toInt().coerceIn(85, 250)
+        val baseAlphaBot = (alphaFrac * 255).toInt().coerceIn(95, 255)
+
+        val pColor = config.accentTheme.primaryArgb
+        val lColor = config.accentTheme.lightArgb
 
         canvas.save()
         canvas.clipPath(clipPath)
 
-        val accentColor = when {
-            isBreak -> Color.argb(65, 255, 159, 10)
-            isFinished -> Color.argb(40, 142, 142, 147)
-            else -> Color.argb(68, 10, 132, 255)
-        }
-        val secondaryGlow = when {
-            isBreak -> Color.argb(42, 255, 214, 10)
-            isFinished -> Color.argb(26, 99, 99, 102)
-            else -> Color.argb(52, 90, 200, 250)
+        if (quality == GraphicsQuality.LOW) {
+            val flatPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(baseAlphaTop, 21, 21, 25)
+            }
+            canvas.drawRoundRect(rect, radius, radius, flatPaint)
+            canvas.restore()
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.6f
+                color = Color.argb(46, 255, 255, 255)
+            }
+            canvas.drawRoundRect(rect, radius, radius, borderPaint)
+            return bmp
         }
 
-        // 1. Translucent optical glass body
-        val baseTop = if (quality == GraphicsQuality.LIQUID_GLASS) Color.argb(175, 28, 30, 38) else Color.argb(214, 28, 28, 34)
-        val baseBot = if (quality == GraphicsQuality.LIQUID_GLASS) Color.argb(192, 16, 17, 23) else Color.argb(226, 16, 16, 21)
+        val accentColor = when {
+            isBreak -> Color.argb(65, 255, 159, 10)
+            isFinished -> Color.argb(38, 142, 142, 147)
+            else -> Color.argb(66, Color.red(pColor), Color.green(pColor), Color.blue(pColor))
+        }
+        val secondaryGlow = when {
+            isBreak -> Color.argb(44, 255, 214, 10)
+            isFinished -> Color.argb(26, 99, 99, 102)
+            else -> Color.argb(54, Color.red(lColor), Color.green(lColor), Color.blue(lColor))
+        }
+
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), baseTop, baseBot, Shader.TileMode.CLAMP)
+            shader = LinearGradient(
+                0f, 0f, w.toFloat(), h.toFloat(),
+                Color.argb(baseAlphaTop, 28, 30, 38),
+                Color.argb(baseAlphaBot, 16, 17, 23),
+                Shader.TileMode.CLAMP
+            )
         }
         canvas.drawRoundRect(rect, radius, radius, bgPaint)
 
-        // 2. Ambient internal refraction bloom
         val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 w * 0.22f, h * 0.28f, w * 0.65f,
@@ -74,7 +100,6 @@ object LiquidGlassRenderer {
             }
             canvas.drawRect(rect, cornerRefraction)
 
-            // Diagonal optical sheen across liquid lens
             val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     0f, 0f, w * 0.72f, h * 0.55f,
@@ -88,8 +113,25 @@ object LiquidGlassRenderer {
                 )
             }
             canvas.drawRect(rect, sheenPaint)
+
+            val innerRect = RectF(4f, 4f, w - 4f, h - 4f)
+            val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    intArrayOf(
+                        Color.argb(120, 255, 255, 255),
+                        Color.argb(52, Color.red(lColor), Color.green(lColor), Color.blue(lColor)),
+                        Color.argb(15, 255, 255, 255),
+                        Color.argb(85, 255, 255, 255)
+                    ),
+                    floatArrayOf(0f, 0.3f, 0.7f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(innerRect, (radius - 3f).coerceAtLeast(4f), (radius - 3f).coerceAtLeast(4f), innerPaint)
         } else {
-            // Subtle top highlight for medium glass
             val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     0f, 0f, 0f, h * 0.45f,
@@ -101,30 +143,8 @@ object LiquidGlassRenderer {
             canvas.drawRect(rect, sheenPaint)
         }
 
-        // 3. Inner caustic stroke (HyperOS 3 liquid edge highlight)
-        if (quality == GraphicsQuality.LIQUID_GLASS) {
-            val innerRect = RectF(4f, 4f, w - 4f, h - 4f)
-            val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 3f
-                shader = LinearGradient(
-                    0f, 0f, w.toFloat(), h.toFloat(),
-                    intArrayOf(
-                        Color.argb(120, 255, 255, 255),
-                        Color.argb(45, 90, 200, 250),
-                        Color.argb(15, 255, 255, 255),
-                        Color.argb(85, 255, 255, 255)
-                    ),
-                    floatArrayOf(0f, 0.3f, 0.7f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRoundRect(innerRect, radius - 3f, radius - 3f, innerPaint)
-        }
-
         canvas.restore()
 
-        // 4. Outer crisp specular rim border
         val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = if (quality == GraphicsQuality.LIQUID_GLASS) 2.8f else 2f
@@ -133,7 +153,12 @@ object LiquidGlassRenderer {
                 intArrayOf(
                     Color.argb(if (quality == GraphicsQuality.LIQUID_GLASS) 185 else 95, 255, 255, 255),
                     Color.argb(42, 255, 255, 255),
-                    Color.argb(if (quality == GraphicsQuality.LIQUID_GLASS) 125 else 55, 160, 220, 255)
+                    Color.argb(
+                        if (quality == GraphicsQuality.LIQUID_GLASS) 130 else 60,
+                        Color.red(lColor),
+                        Color.green(lColor),
+                        Color.blue(lColor)
+                    )
                 ),
                 floatArrayOf(0f, 0.52f, 1f),
                 Shader.TileMode.CLAMP
@@ -145,7 +170,7 @@ object LiquidGlassRenderer {
     }
 
     fun renderLiquidProgressBitmap(
-        quality: GraphicsQuality,
+        config: WidgetStyleConfig,
         widthPx: Int = 640,
         heightPx: Int = 28,
         progressPercent: Int,
@@ -154,6 +179,7 @@ object LiquidGlassRenderer {
         animatedLine: Boolean = true,
         phaseTick: Int = 0
     ): Bitmap {
+        val quality = config.graphicsQuality
         val w = widthPx.coerceIn(240, 800)
         val h = heightPx.coerceIn(18, 44)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -165,7 +191,6 @@ object LiquidGlassRenderer {
         val trackR = (trackBot - trackTop) / 2f
         val trackRect = RectF(2f, trackTop, w - 2f, trackBot)
 
-        // Track background
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (quality == GraphicsQuality.LIQUID_GLASS) Color.argb(56, 255, 255, 255) else Color.argb(42, 255, 255, 255)
         }
@@ -175,6 +200,8 @@ object LiquidGlassRenderer {
         val fillRight = (2f + (w - 4f) * pct).coerceAtLeast(if (pct > 0f) trackTop + (trackBot - trackTop) else 0f)
         if (pct > 0f && fillRight > 2f) {
             val fillRect = RectF(2f, trackTop, fillRight.coerceAtMost(w - 2f), trackBot)
+            val pColor = config.accentTheme.primaryArgb
+            val lColor = config.accentTheme.lightArgb
             val cStart: Int
             val cMid: Int
             val cEnd: Int
@@ -190,13 +217,16 @@ object LiquidGlassRenderer {
                     cEnd = Color.rgb(255, 230, 120)
                 }
                 else -> {
-                    cStart = Color.rgb(10, 132, 255)
-                    cMid = Color.rgb(64, 188, 255)
-                    cEnd = Color.rgb(130, 235, 255)
+                    cStart = pColor
+                    cMid = lColor
+                    cEnd = Color.rgb(
+                        ((Color.red(lColor) + 255) / 2),
+                        ((Color.green(lColor) + 255) / 2),
+                        ((Color.blue(lColor) + 255) / 2)
+                    )
                 }
             }
 
-            // Soft glow halo for medium/liquid
             if (quality != GraphicsQuality.LOW && !isFinished) {
                 val glowRect = RectF(fillRect.left, 1f, fillRect.right, h - 1f)
                 val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -220,7 +250,6 @@ object LiquidGlassRenderer {
             }
 
             if (animatedLine && quality != GraphicsQuality.LOW && fillRect.width() > trackR * 3) {
-                // Subtle liquid wave contour along the top of the progress pill
                 val wavePath = Path().apply {
                     addRoundRect(fillRect, trackR, trackR, Path.Direction.CW)
                 }
@@ -250,7 +279,6 @@ object LiquidGlassRenderer {
                 canvas.drawRoundRect(fillRect, trackR, trackR, fillPaint)
             }
 
-            // Luminous leading droplet tip
             if (quality != GraphicsQuality.LOW && pct in 0.03f..0.98f) {
                 val tipX = fillRect.right - trackR
                 val tipY = h / 2f

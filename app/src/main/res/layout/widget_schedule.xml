@@ -14,6 +14,7 @@
         android:src="@drawable/bg_widget_low" />
 
     <LinearLayout
+        android:id="@+id/widget_content_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
@@ -78,7 +79,7 @@
                     android:background="@drawable/bg_ios_badge_amber"
                     android:paddingHorizontal="5dp"
                     android:paddingVertical="1dp"
-                    android:text="ЗАМ"
+                    android:text="ЗАМЕНЫ"
                     android:textColor="#FFD60A"
                     android:textSize="9sp"
                     android:textStyle="bold"
